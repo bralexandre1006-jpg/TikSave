@@ -10,7 +10,7 @@
 | Signature | `release.jks` recréé depuis le secret `KEYSTORE_BASE64`, alias `rst`, mot de passe store + clé = secret `KEYSTORE_PASSWORD`. `*.jks` dans `.gitignore`. Debug signé avec la même clé |
 | Version | `versionCode` = `github.run_number` (via `-PversionCode`), `versionName` = `1.<versionCode>`. Ne pas renommer ni recréer le workflow (le compteur repartirait de 1) |
 | Données locales | SharedPreferences `stats` (compteurs) et `debug` (clés `log`, `dump`). Médias : `Movies/TikTok/<id>.mp4`, `Pictures/TikTok/<id>_n.jpg` |
-| Fichiers clés | `app/src/main/java/be/rst/tiksave/` : `MainActivity` (UI, splash, stats, diagnostic), `ClipActivity` (Partager → TikSave / Coller), `Downloader` (lien → tikwm.com → DownloadManager) |
+| Fichiers clés | `app/src/main/java/be/rst/tiksave/` : `MainActivity` (UI, splash, stats, diagnostic), `ClipActivity` (Partager → TikSave / Coller), `DownloadService` (service premier plan, arrière-plan), `Downloader` (TikTok: tikwm · X: fxtwitter→vxtwitter→syndication · Instagram: graphql→embed→`WebGrab`) → DownloadManager |
 | Dépendance externe | API `https://www.tikwm.com/api/` |
 
 ## Collaboration
@@ -35,7 +35,7 @@
 - Ne supprimer ni historique Git, ni branche, ni données sans accord.
 
 ## Livraison de l'APK — lien direct prioritaire
-- Après une compilation réussie, donner en priorité l'URL directe de l'asset : `https://github.com/bralexandre1006-jpg/DownloadTiktok/releases/download/v<N>/TikSave.apk` (vérifier qu'il existe).
+- Après une compilation réussie, donner en priorité l'URL directe de l'asset : `https://github.com/bralexandre1006-jpg/TikSave/releases/download/v<N>/TikSave.apk` (vérifier qu'il existe).
 - Ne pas créer de Release ni publier sans autorisation explicite.
 - Si l'APK n'existe que comme artifact Actions : préciser que c'est un ZIP, et dire si une connexion GitHub est requise ou si le lien est temporaire.
 - Si aucun lien direct n'est utilisable : le dire clairement et donner le lien le plus précis vers l'artifact du run.

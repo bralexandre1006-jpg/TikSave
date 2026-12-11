@@ -117,7 +117,20 @@ public class Downloader {
         return m.find() ? m.group() : null;
     }
 
+    public interface Done { void done(boolean ok, String msg); }
+
     public static void start(Context ctx, String url) {
+        android.content.Intent i = new android.content.Intent(ctx, DownloadService.class).putExtra("url", url);
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i);
+            else ctx.startService(i);
+        } catch (Exception e) {
+            log(ctx, "service refusé: " + e);
+            run(ctx, url, null);
+        }
+    }
+
+    static void run(Context ctx, String url, Done done) {
         Context c = ctx.getApplicationContext();
         Handler h = new Handler(Looper.getMainLooper());
         toast(h, c, "Récupération du média…");
@@ -137,18 +150,21 @@ public class Downloader {
                     enqueue(dm, it[0], it[1], it[2]);
                     if (it[1].equals(Environment.DIRECTORY_PICTURES)) photos++;
                 }
-                if (items.size() == 1) toast(h, c, "Téléchargement lancé ✔");
-                else if (photos == items.size()) toast(h, c, photos + " photos en téléchargement");
-                else toast(h, c, items.size() + " médias en téléchargement");
+                String msg = items.size() == 1 ? "Téléchargement lancé ✔"
+                        : photos == items.size() ? photos + " photos en téléchargement"
+                        : items.size() + " médias en téléchargement";
+                toast(h, c, msg);
                 android.content.SharedPreferences s = c.getSharedPreferences("stats", Context.MODE_PRIVATE);
                 String day = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.ROOT).format(new java.util.Date());
                 int td = day.equals(s.getString("day", "")) ? s.getInt("today", 0) : 0;
                 s.edit().putInt("total", s.getInt("total", 0) + 1).putString("day", day).putInt("today", td + 1).apply();
                 result(true);
+                if (done != null) done.done(true, msg);
             } catch (Throwable e) {
                 log(c, "erreur: " + e);
                 toast(h, c, "Échec : " + e.getMessage());
                 result(false);
+                if (done != null) done.done(false, "Échec : " + e.getMessage());
             }
         }).start();
     }
