@@ -24,6 +24,7 @@ class WebGrab {
             "var i=document.querySelector('img.EmbeddedMediaImage,.EmbeddedMedia img');" +
             "if(i&&i.src)return (hasVid?'p':'P')+i.src;return '';})()";
 
+    private static final String ID = "__TWEET_ID__";
     private static final String X_HOOK = "(function(){" +
             "try{Object.defineProperty(document,'visibilityState',{get:function(){return 'visible'},configurable:true});" +
             "Object.defineProperty(document,'hidden',{get:function(){return false},configurable:true});" +
@@ -32,7 +33,7 @@ class WebGrab {
             "if(!window.__raf){window.__raf=1;window.requestAnimationFrame=function(cb){return setTimeout(function(){cb(performance.now())},16)};" +
             "window.cancelAnimationFrame=function(i){clearTimeout(i)};try{document.dispatchEvent(new Event('visibilitychange'));}catch(e){}}" +
             "if(window.__tsh)return;window.__tsh=1;" +
-            "var R=/TweetDetail|TweetResultByRestId/;" +
+            "var R=/TweetDetail|TweetResultByRestId|" + ID + "/;" +
             "function chk(u,t){try{if(u&&R.test(u)&&t)TS.j(t);}catch(e){}}" +
             "var o=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){var x=this;x.__u=String(u);" +
             "x.addEventListener('load',function(){try{if(x.responseType===''||x.responseType==='text')chk(x.__u,x.responseText);" +
@@ -51,6 +52,7 @@ class WebGrab {
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     static String xTweet(Context c, String id) throws InterruptedException {
+        final String hook = X_HOOK.replace(ID, id);
         final String[] res = {null};
         final WebView[] wv = {null};
         seen.setLength(0);
@@ -83,8 +85,9 @@ class WebGrab {
                         String u = r.getUrl().toString();
                         if (u.contains("/graphql/")) {
                             String op = u.replaceAll(".*/graphql/[^/]+/([A-Za-z]+).*", "$1");
-                            synchronized (seen) { if (seen.length() < 300) seen.append(op).append(' '); }
-                            if (res[0] == null && (op.equals("TweetDetail") || op.equals("TweetResultByRestId"))) {
+                            if (u.contains(id)) op += "[id]";
+                            synchronized (seen) { if (seen.length() < 1500 && seen.indexOf(op + " ") < 0) seen.append(op).append(' '); }
+                            if (res[0] == null && (u.contains(id) || op.startsWith("Tweet"))) {
                                 try {
                                     String body = replay(u, r.getRequestHeaders());
                                     if (body.contains("\"" + id + "\"") && body.contains("legacy")) {
@@ -100,10 +103,10 @@ class WebGrab {
                     }
 
                     @Override
-                    public void onPageStarted(WebView v, String u, android.graphics.Bitmap f) { v.evaluateJavascript(X_HOOK, null); }
+                    public void onPageStarted(WebView v, String u, android.graphics.Bitmap f) { v.evaluateJavascript(hook, null); }
 
                     @Override
-                    public void onPageFinished(WebView v, String u) { v.evaluateJavascript(X_HOOK, null); }
+                    public void onPageFinished(WebView v, String u) { v.evaluateJavascript(hook, null); }
                 });
                 w.onResume();
                 w.resumeTimers();
@@ -112,7 +115,7 @@ class WebGrab {
                 Runnable[] poll = new Runnable[1];
                 poll[0] = () -> {
                     if (latch.getCount() == 0) return;
-                    w.evaluateJavascript(X_HOOK, null);
+                    w.evaluateJavascript(hook, null);
                     if (n[0] == 5 || n[0] == 15 || n[0] == 30)
                         w.evaluateJavascript("history.pushState({},'','/home');dispatchEvent(new PopStateEvent('popstate'));" +
                                 "setTimeout(function(){history.pushState({},'','/i/status/" + id + "');" +
