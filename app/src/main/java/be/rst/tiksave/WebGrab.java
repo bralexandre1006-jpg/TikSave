@@ -51,8 +51,9 @@ class WebGrab {
     }
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
-    static String xTweet(Context c, String id) throws InterruptedException {
+    static String xTweet(Context c, String id, String page) throws InterruptedException {
         final String hook = X_HOOK.replace(ID, id);
+        final String[] last = {""};
         final String[] res = {null};
         final WebView[] wv = {null};
         seen.setLength(0);
@@ -110,16 +111,14 @@ class WebGrab {
                 });
                 w.onResume();
                 w.resumeTimers();
-                w.loadUrl("https://x.com/i/status/" + id);
+                w.loadUrl(page);
                 int[] n = {0};
                 Runnable[] poll = new Runnable[1];
                 poll[0] = () -> {
                     if (latch.getCount() == 0) return;
                     w.evaluateJavascript(hook, null);
-                    if (n[0] == 5 || n[0] == 15 || n[0] == 30)
-                        w.evaluateJavascript("history.pushState({},'','/home');dispatchEvent(new PopStateEvent('popstate'));" +
-                                "setTimeout(function(){history.pushState({},'','/i/status/" + id + "');" +
-                                "dispatchEvent(new PopStateEvent('popstate'));},1500);", null);
+                    if (n[0] == 8 || n[0] == 25) last[0] += " → " + w.getUrl();
+                    if (n[0] == 25) w.loadUrl(page);
                     if (++n[0] < 50) h.postDelayed(poll[0], 400);
                     else latch.countDown();
                 };
@@ -129,6 +128,7 @@ class WebGrab {
             }
         });
         latch.await(25, TimeUnit.SECONDS);
+        Downloader.log(c, "x page:" + last[0]);
         Downloader.log(c, "x requêtes: " + (seen.length() == 0 ? "aucune" : seen));
         h.post(() -> {
             if (wv[0] == null) return;

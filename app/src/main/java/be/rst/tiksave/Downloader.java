@@ -250,7 +250,10 @@ public class Downloader {
         if (out.isEmpty()) {
             if (!WebGrab.xLogged())
                 throw new Exception("contenu sensible : connecte ton compte X dans TikSave");
-            String js = WebGrab.xTweet(c, id);
+            Matcher um = Pattern.compile("(?:x|twitter)\\.com/([A-Za-z0-9_]+)/status").matcher(url);
+            String page = um.find() && !um.group(1).equals("i")
+                    ? "https://x.com/" + um.group(1) + "/status/" + id : "https://x.com/i/status/" + id;
+            String js = WebGrab.xTweet(c, id, page);
             log(c, "x connecté: " + (js == null ? "rien" : js.length() + " car."));
             JSONObject tw = js == null ? null : findTweet(new JSONObject(js), id);
             JSONObject leg = tw == null ? null : tw.optJSONObject("legacy");
