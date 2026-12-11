@@ -80,26 +80,37 @@ class WebGrab {
                 else w.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
                         View.MeasureSpec.makeMeasureSpec(2340, View.MeasureSpec.EXACTLY));
                 if (hst == null) w.layout(0, 0, 1080, 2340);
+                java.util.function.BiConsumer<String, java.util.Map<String, String>> onReq = (u, hdrs) -> {
+                        if (u.contains("/graphql/")) {
+                        String op = u.replaceAll(".*/graphql/[^/]+/([A-Za-z]+).*", "$1");
+                        if (u.contains(id)) op += "[id]";
+                        synchronized (seen) { if (seen.length() < 1500 && seen.indexOf(op + " ") < 0) seen.append(op).append(' '); }
+                        if (res[0] == null && (u.contains(id) || op.startsWith("Tweet"))) {
+                            try {
+                                String body = replay(u, hdrs);
+                                if (body.contains("\"" + id + "\"") && body.contains("legacy")) {
+                                    res[0] = body;
+                                    latch.countDown();
+                                } else Downloader.log(c, "x " + op + ": " + body.substring(0, Math.min(160, body.length())));
+                            } catch (Exception e) {
+                                Downloader.log(c, "x " + op + " erreur: " + e.getMessage());
+                            }
+                        }
+                    }
+                };
+                if (android.os.Build.VERSION.SDK_INT >= 24) try {
+                    android.webkit.ServiceWorkerController.getInstance().setServiceWorkerClient(new android.webkit.ServiceWorkerClient() {
+                        @Override
+                        public WebResourceResponse shouldInterceptRequest(WebResourceRequest r) {
+                            onReq.accept(r.getUrl().toString(), r.getRequestHeaders());
+                            return null;
+                        }
+                    });
+                } catch (Throwable ignored) {}
                 w.setWebViewClient(new WebViewClient() {
                     @Override
                     public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
-                        String u = r.getUrl().toString();
-                        if (u.contains("/graphql/")) {
-                            String op = u.replaceAll(".*/graphql/[^/]+/([A-Za-z]+).*", "$1");
-                            if (u.contains(id)) op += "[id]";
-                            synchronized (seen) { if (seen.length() < 1500 && seen.indexOf(op + " ") < 0) seen.append(op).append(' '); }
-                            if (res[0] == null && (u.contains(id) || op.startsWith("Tweet"))) {
-                                try {
-                                    String body = replay(u, r.getRequestHeaders());
-                                    if (body.contains("\"" + id + "\"") && body.contains("legacy")) {
-                                        res[0] = body;
-                                        latch.countDown();
-                                    } else Downloader.log(c, "x " + op + ": " + body.substring(0, Math.min(160, body.length())));
-                                } catch (Exception e) {
-                                    Downloader.log(c, "x " + op + " erreur: " + e.getMessage());
-                                }
-                            }
-                        }
+                        onReq.accept(r.getUrl().toString(), r.getRequestHeaders());
                         return null;
                     }
 
@@ -118,6 +129,8 @@ class WebGrab {
                     if (latch.getCount() == 0) return;
                     w.evaluateJavascript(hook, null);
                     if (n[0] == 8 || n[0] == 25) last[0] += " → " + w.getUrl();
+                    if (n[0] == 45) w.evaluateJavascript("(document.title+' | '+(document.body?document.body.innerText:'')).replace(/\\s+/g,' ').slice(0,300)",
+                            val -> last[0] += " | écran: " + val);
                     if (n[0] == 25) w.loadUrl(page);
                     if (++n[0] < 50) h.postDelayed(poll[0], 400);
                     else latch.countDown();
@@ -128,6 +141,7 @@ class WebGrab {
             }
         });
         latch.await(25, TimeUnit.SECONDS);
+        Thread.sleep(300);
         Downloader.log(c, "x page:" + last[0]);
         Downloader.log(c, "x requêtes: " + (seen.length() == 0 ? "aucune" : seen));
         h.post(() -> {
