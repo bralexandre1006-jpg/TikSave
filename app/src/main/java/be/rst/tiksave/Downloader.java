@@ -53,6 +53,17 @@ public class Downloader {
     }
 
     private static String http(String u, String post, String... hdr) throws Exception {
+        for (int tries = 0; ; tries++) {
+            try {
+                return http1(u, post, hdr);
+            } catch (java.io.IOException e) {
+                if (tries >= 2) throw e;
+                Thread.sleep(1200);
+            }
+        }
+    }
+
+    private static String http1(String u, String post, String... hdr) throws Exception {
         HttpURLConnection con = (HttpURLConnection) new URL(u).openConnection();
         con.setRequestProperty("User-Agent", UA);
         for (int i = 0; i + 1 < hdr.length; i += 2) con.setRequestProperty(hdr[i], hdr[i + 1]);
@@ -177,20 +188,77 @@ public class Downloader {
         Matcher m = Pattern.compile("/status(?:es)?/(\\d+)").matcher(url);
         if (!m.find()) throw new Exception("lien X invalide");
         String id = m.group(1);
-        JSONObject j = new JSONObject(http("https://api.fxtwitter.com/status/" + id, null));
-        log(c, "fxtwitter code=" + j.optInt("code", -1) + " " + j.optString("message"));
-        JSONObject t = j.optJSONObject("tweet");
-        JSONObject media = t == null ? null : t.optJSONObject("media");
-        JSONArray all = media == null ? null : media.optJSONArray("all");
-        if (all == null || all.length() == 0) throw new Exception("aucun média dans ce post");
         List<String[]> out = new ArrayList<>();
-        for (int i = 0; i < all.length(); i++) {
-            JSONObject o = all.getJSONObject(i);
-            boolean photo = "photo".equals(o.optString("type"));
-            String u = o.optString("url", "");
-            if (!u.isEmpty()) out.add(item(u, photo, fname("Twitter", id, i, all.length(), photo)));
+        try {
+            JSONObject j = new JSONObject(http("https://api.fxtwitter.com/status/" + id, null));
+            log(c, "fxtwitter code=" + j.optInt("code", -1) + " " + j.optString("message"));
+            JSONObject t = j.optJSONObject("tweet");
+            JSONObject media = t == null ? null : t.optJSONObject("media");
+            JSONArray all = media == null ? null : media.optJSONArray("all");
+            for (int i = 0; all != null && i < all.length(); i++) {
+                JSONObject o = all.getJSONObject(i);
+                boolean photo = "photo".equals(o.optString("type"));
+                String u = o.optString("url", "");
+                if (!u.isEmpty()) out.add(item(u, photo, fname("Twitter", id, i, all.length(), photo)));
+            }
+        } catch (Exception e) {
+            log(c, "fxtwitter erreur: " + e.getMessage());
         }
+        if (out.isEmpty()) try {
+            JSONObject j = new JSONObject(http("https://api.vxtwitter.com/Twitter/status/" + id, null));
+            JSONArray all = j.optJSONArray("media_extended");
+            for (int i = 0; all != null && i < all.length(); i++) {
+                JSONObject o = all.getJSONObject(i);
+                boolean photo = "image".equals(o.optString("type"));
+                String u = o.optString("url", "");
+                if (!u.isEmpty()) out.add(item(u, photo, fname("Twitter", id, i, all.length(), photo)));
+            }
+            log(c, "vxtwitter: " + out.size() + " média(s)");
+        } catch (Exception e) {
+            log(c, "vxtwitter erreur: " + e.getMessage());
+        }
+        if (out.isEmpty()) try {
+            JSONObject j = new JSONObject(http("https://cdn.syndication.twimg.com/tweet-result?lang=fr&id=" + id
+                    + "&token=" + synToken(id), null));
+            JSONArray all = j.optJSONArray("mediaDetails");
+            for (int i = 0; all != null && i < all.length(); i++) {
+                JSONObject o = all.getJSONObject(i);
+                boolean photo = "photo".equals(o.optString("type"));
+                String u = photo ? o.optString("media_url_https", "") : bestMp4(o.optJSONObject("video_info"));
+                if (!u.isEmpty()) out.add(item(u, photo, fname("Twitter", id, i, all.length(), photo)));
+            }
+            log(c, "syndication: " + out.size() + " média(s)");
+        } catch (Exception e) {
+            log(c, "syndication erreur: " + e.getMessage());
+        }
+        if (out.isEmpty()) throw new Exception("post X introuvable, privé ou réservé aux adultes");
         return out;
+    }
+
+    private static String synToken(String id) {
+        double v = Double.parseDouble(id) / 1e15 * Math.PI;
+        long ip = (long) v;
+        StringBuilder sb = new StringBuilder(Long.toString(ip, 36));
+        double f = v - ip;
+        for (int i = 0; i < 8 && f > 0; i++) {
+            f *= 36;
+            int d = (int) f;
+            sb.append(Character.forDigit(d, 36));
+            f -= d;
+        }
+        return sb.toString().replace("0", "");
+    }
+
+    private static String bestMp4(JSONObject vi) {
+        JSONArray vs = vi == null ? null : vi.optJSONArray("variants");
+        String best = "";
+        int br = -1;
+        for (int i = 0; vs != null && i < vs.length(); i++) {
+            JSONObject v = vs.optJSONObject(i);
+            if (v == null || !"video/mp4".equals(v.optString("content_type"))) continue;
+            if (v.optInt("bitrate", 0) > br) { br = v.optInt("bitrate", 0); best = v.optString("url", ""); }
+        }
+        return best;
     }
 
     private static List<String[]> instagram(Context c, String url) throws Exception {
