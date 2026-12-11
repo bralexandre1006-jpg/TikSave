@@ -24,7 +24,13 @@ class WebGrab {
             "var i=document.querySelector('img.EmbeddedMediaImage,.EmbeddedMedia img');" +
             "if(i&&i.src)return (hasVid?'p':'P')+i.src;return '';})()";
 
-    private static final String X_HOOK = "(function(){if(window.__tsh)return;window.__tsh=1;" +
+    private static final String X_HOOK = "(function(){" +
+            "try{Object.defineProperty(document,'visibilityState',{get:function(){return 'visible'},configurable:true});" +
+            "Object.defineProperty(document,'hidden',{get:function(){return false},configurable:true});" +
+            "document.hasFocus=function(){return true};}catch(e){}" +
+            "if(!window.__raf){window.__raf=1;window.requestAnimationFrame=function(cb){return setTimeout(function(){cb(performance.now())},16)};" +
+            "window.cancelAnimationFrame=function(i){clearTimeout(i)};try{document.dispatchEvent(new Event('visibilitychange'));}catch(e){}}" +
+            "if(window.__tsh)return;window.__tsh=1;" +
             "var R=/TweetDetail|TweetResultByRestId/;" +
             "function chk(u,t){try{if(u&&R.test(u)&&t)TS.j(t);}catch(e){}}" +
             "var o=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){var x=this;x.__u=String(u);" +
@@ -96,13 +102,15 @@ class WebGrab {
                     @Override
                     public void onPageFinished(WebView v, String u) { v.evaluateJavascript(X_HOOK, null); }
                 });
+                w.onResume();
+                w.resumeTimers();
                 w.loadUrl("https://x.com/i/status/" + id);
                 int[] n = {0};
                 Runnable[] poll = new Runnable[1];
                 poll[0] = () -> {
                     if (latch.getCount() == 0) return;
                     w.evaluateJavascript(X_HOOK, null);
-                    if (n[0] == 12 || n[0] == 30)
+                    if (n[0] == 5 || n[0] == 15 || n[0] == 30)
                         w.evaluateJavascript("history.pushState({},'','/home');dispatchEvent(new PopStateEvent('popstate'));" +
                                 "setTimeout(function(){history.pushState({},'','/i/status/" + id + "');" +
                                 "dispatchEvent(new PopStateEvent('popstate'));},1500);", null);
