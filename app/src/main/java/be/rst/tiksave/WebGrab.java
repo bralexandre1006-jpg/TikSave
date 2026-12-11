@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.View;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
@@ -45,6 +46,7 @@ class WebGrab {
     static String xTweet(Context c, String id) throws InterruptedException {
         final String[] res = {null};
         final WebView[] wv = {null};
+        seen.setLength(0);
         CountDownLatch latch = new CountDownLatch(1);
         Handler h = new Handler(Looper.getMainLooper());
         h.post(() -> {
@@ -63,7 +65,31 @@ class WebGrab {
                         }
                     }
                 }, "TS");
+                w.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(2340, View.MeasureSpec.EXACTLY));
+                w.layout(0, 0, 1080, 2340);
                 w.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                        String u = r.getUrl().toString();
+                        if (u.contains("/graphql/")) {
+                            String op = u.replaceAll(".*/graphql/[^/]+/([A-Za-z]+).*", "$1");
+                            synchronized (seen) { if (seen.length() < 300) seen.append(op).append(' '); }
+                            if (res[0] == null && (op.equals("TweetDetail") || op.equals("TweetResultByRestId"))) {
+                                try {
+                                    String body = replay(u, r.getRequestHeaders());
+                                    if (body.contains("\"" + id + "\"") && body.contains("legacy")) {
+                                        res[0] = body;
+                                        latch.countDown();
+                                    } else Downloader.log(c, "x " + op + ": " + body.substring(0, Math.min(160, body.length())));
+                                } catch (Exception e) {
+                                    Downloader.log(c, "x " + op + " erreur: " + e.getMessage());
+                                }
+                            }
+                        }
+                        return null;
+                    }
+
                     @Override
                     public void onPageStarted(WebView v, String u, android.graphics.Bitmap f) { v.evaluateJavascript(X_HOOK, null); }
 
@@ -89,9 +115,42 @@ class WebGrab {
             }
         });
         latch.await(25, TimeUnit.SECONDS);
+        Downloader.log(c, "x requêtes: " + (seen.length() == 0 ? "aucune" : seen));
         h.post(() -> { if (wv[0] != null) { wv[0].stopLoading(); wv[0].destroy(); } });
         return res[0];
     }
+
+    private static String replay(String url, java.util.Map<String, String> hdr) throws Exception {
+        java.net.HttpURLConnection con = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+        if (hdr != null) for (java.util.Map.Entry<String, String> e : hdr.entrySet())
+            con.setRequestProperty(e.getKey(), e.getValue());
+        String ck = android.webkit.CookieManager.getInstance().getCookie(url);
+        if (ck != null) {
+            con.setRequestProperty("Cookie", ck);
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("ct0=([^;]+)").matcher(ck);
+            if (m.find() && (hdr == null || !hdr.containsKey("x-csrf-token"))) con.setRequestProperty("x-csrf-token", m.group(1));
+        }
+        if (hdr == null || !hdr.containsKey("authorization")) {
+            con.setRequestProperty("authorization", "Bearer " + X_BEARER);
+            con.setRequestProperty("x-twitter-auth-type", "OAuth2Session");
+            con.setRequestProperty("x-twitter-active-user", "yes");
+        }
+        con.setRequestProperty("User-Agent", UA);
+        con.setConnectTimeout(15000);
+        con.setReadTimeout(20000);
+        int code = con.getResponseCode();
+        java.io.InputStream in = code < 400 ? con.getInputStream() : con.getErrorStream();
+        StringBuilder sb = new StringBuilder();
+        if (in != null) try (java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(in, "UTF-8"))) {
+            String l;
+            while ((l = br.readLine()) != null) sb.append(l);
+        }
+        if (code >= 400) throw new Exception("HTTP " + code + " " + sb.substring(0, Math.min(120, sb.length())));
+        return sb.toString();
+    }
+
+    private static final String X_BEARER = "AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA";
+    private static final StringBuffer seen = new StringBuffer();
 
     static final String UA = "Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36";
 
