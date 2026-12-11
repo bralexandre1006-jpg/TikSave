@@ -28,6 +28,7 @@ class WebGrab {
             "try{Object.defineProperty(document,'visibilityState',{get:function(){return 'visible'},configurable:true});" +
             "Object.defineProperty(document,'hidden',{get:function(){return false},configurable:true});" +
             "document.hasFocus=function(){return true};}catch(e){}" +
+            "if(!window.requestIdleCallback||!window.__ric){window.__ric=1;window.requestIdleCallback=function(cb){return setTimeout(function(){cb({didTimeout:false,timeRemaining:function(){return 50}})},1)};}" +
             "if(!window.__raf){window.__raf=1;window.requestAnimationFrame=function(cb){return setTimeout(function(){cb(performance.now())},16)};" +
             "window.cancelAnimationFrame=function(i){clearTimeout(i)};try{document.dispatchEvent(new Event('visibilitychange'));}catch(e){}}" +
             "if(window.__tsh)return;window.__tsh=1;" +
@@ -71,9 +72,11 @@ class WebGrab {
                         }
                     }
                 }, "TS");
-                w.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+                android.view.ViewGroup hst = host;
+                if (hst != null) hst.addView(w, 0, new android.view.ViewGroup.LayoutParams(-1, -1));
+                else w.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
                         View.MeasureSpec.makeMeasureSpec(2340, View.MeasureSpec.EXACTLY));
-                w.layout(0, 0, 1080, 2340);
+                if (hst == null) w.layout(0, 0, 1080, 2340);
                 w.setWebViewClient(new WebViewClient() {
                     @Override
                     public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
@@ -124,7 +127,12 @@ class WebGrab {
         });
         latch.await(25, TimeUnit.SECONDS);
         Downloader.log(c, "x requêtes: " + (seen.length() == 0 ? "aucune" : seen));
-        h.post(() -> { if (wv[0] != null) { wv[0].stopLoading(); wv[0].destroy(); } });
+        h.post(() -> {
+            if (wv[0] == null) return;
+            wv[0].stopLoading();
+            if (wv[0].getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) wv[0].getParent()).removeView(wv[0]);
+            wv[0].destroy();
+        });
         return res[0];
     }
 
@@ -159,6 +167,8 @@ class WebGrab {
 
     private static final String X_BEARER = "AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA";
     private static final StringBuffer seen = new StringBuffer();
+
+    static volatile android.view.ViewGroup host;
 
     static final String UA = "Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36";
 

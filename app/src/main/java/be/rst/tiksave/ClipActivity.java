@@ -35,6 +35,12 @@ public class ClipActivity extends Activity {
         handle(t);
     }
 
+    private static boolean isX(String url) {
+        String h = android.net.Uri.parse(url).getHost();
+        h = h == null ? "" : h.toLowerCase(java.util.Locale.ROOT);
+        return h.endsWith("twitter.com") || h.equals("x.com") || h.endsWith(".x.com");
+    }
+
     private void handle(String text) {
         Downloader.log(this, "presse-papier: " + (text == null ? "vide" : text.substring(0, Math.min(200, text.length()))));
         String url = Downloader.extractUrl(text);
@@ -44,6 +50,8 @@ public class ClipActivity extends Activity {
             Toast.makeText(this, "Aucun lien TikTok, Instagram ou X trouvé : " + t, Toast.LENGTH_LONG).show();
             Downloader.result(false);
         }
+        else if (isX(url) && WebGrab.xLogged())
+            startActivity(new android.content.Intent(this, XGrabActivity.class).putExtra("url", url));
         else Downloader.start(this, url);
         finish();
         overridePendingTransition(0, 0);

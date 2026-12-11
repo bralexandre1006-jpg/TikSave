@@ -44,6 +44,12 @@
         </activity>
 
         <activity
+            android:name=".XGrabActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity="" />
+
+        <activity
             android:name=".XLoginActivity"
             android:exported="false"
             android:label="Connexion X" />
