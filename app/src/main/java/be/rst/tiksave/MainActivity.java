@@ -54,6 +54,7 @@ public class MainActivity extends Activity {
         click(R.id.pasteBtn, this::paste);
 
         click(R.id.diag, this::showDiag);
+        click(R.id.xAccount, this::xAccount);
 
         try {
             ((TextView) findViewById(R.id.version)).setText("TikSave v" +
@@ -118,6 +119,23 @@ public class MainActivity extends Activity {
             return false;
         });
         v.setOnClickListener(x -> r.run());
+    }
+
+    private void xAccount() {
+        if (!WebGrab.xLogged()) {
+            startActivity(new Intent(this, XLoginActivity.class));
+            return;
+        }
+        new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Compte X")
+                .setMessage("Se déconnecter de X dans TikSave ?")
+                .setPositiveButton("Déconnecter", (d, w) -> {
+                    android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
+                    cm.removeAllCookies(v -> cm.flush());
+                    ((TextView) findViewById(R.id.xState)).setText("Non connecté · contenus sensibles");
+                })
+                .setNegativeButton("Annuler", null)
+                .show();
     }
 
     private void showDiag() {
@@ -212,6 +230,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        ((TextView) findViewById(R.id.xState)).setText(WebGrab.xLogged()
+                ? "Connecté ✔ · contenus sensibles activés" : "Non connecté · contenus sensibles");
         statusDot.setBackgroundTintList(ColorStateList.valueOf(0xFF2BD67B));
         statusPulse.setBackgroundTintList(ColorStateList.valueOf(0xFF2BD67B));
         statusTitle.setText("Prêt : Partager → TikSave");

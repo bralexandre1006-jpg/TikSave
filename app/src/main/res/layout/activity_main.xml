@@ -227,6 +227,51 @@ ou copie le lien puis appuie sur Coller."
                 android:textColor="#B3FFFFFF"
                 android:textSize="15sp" />
 
+            <!-- Compte X -->
+            <LinearLayout
+                android:id="@+id/xAccount"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_glass"
+                android:gravity="center_vertical"
+                android:minHeight="64dp"
+                android:paddingLeft="22dp"
+                android:paddingTop="12dp"
+                android:paddingRight="18dp"
+                android:paddingBottom="12dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Compte X"
+                        android:textColor="#E6FFFFFF"
+                        android:textSize="16sp" />
+
+                    <TextView
+                        android:id="@+id/xState"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="Non connecté · contenus sensibles"
+                        android:textColor="#80FFFFFF"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="›"
+                    android:textColor="#80FFFFFF"
+                    android:textSize="24sp" />
+            </LinearLayout>
+
             <!-- Diagnostic -->
             <LinearLayout
                 android:id="@+id/diag"

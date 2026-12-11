@@ -247,8 +247,44 @@ public class Downloader {
         } catch (Exception e) {
             log(c, "syndication erreur: " + e.getMessage());
         }
-        if (out.isEmpty()) throw new Exception("post X introuvable, privé ou réservé aux adultes");
+        if (out.isEmpty()) {
+            if (!WebGrab.xLogged())
+                throw new Exception("contenu sensible : connecte ton compte X dans TikSave");
+            String js = WebGrab.xTweet(c, id);
+            log(c, "x connecté: " + (js == null ? "rien" : js.length() + " car."));
+            JSONObject tw = js == null ? null : findTweet(new JSONObject(js), id);
+            JSONObject leg = tw == null ? null : tw.optJSONObject("legacy");
+            JSONObject ee = leg == null ? null : leg.optJSONObject("extended_entities");
+            JSONArray all = ee == null ? null : ee.optJSONArray("media");
+            for (int i = 0; all != null && i < all.length(); i++) {
+                JSONObject o = all.getJSONObject(i);
+                boolean photo = "photo".equals(o.optString("type"));
+                String u = photo ? o.optString("media_url_https", "") : bestMp4(o.optJSONObject("video_info"));
+                if (photo && !u.isEmpty()) u += "?name=orig";
+                if (!u.isEmpty()) out.add(item(u, photo, fname("Twitter", id, i, all.length(), photo)));
+            }
+            log(c, "x connecté: " + out.size() + " média(s)");
+        }
+        if (out.isEmpty()) throw new Exception("post X introuvable ou privé (vérifie que ton compte X affiche les médias sensibles)");
         return out;
+    }
+
+    private static JSONObject findTweet(Object o, String id) {
+        if (o instanceof JSONObject) {
+            JSONObject j = (JSONObject) o;
+            if (id.equals(j.optString("rest_id")) && j.optJSONObject("legacy") != null) return j;
+            for (java.util.Iterator<String> k = j.keys(); k.hasNext(); ) {
+                JSONObject r = findTweet(j.opt(k.next()), id);
+                if (r != null) return r;
+            }
+        } else if (o instanceof JSONArray) {
+            JSONArray a = (JSONArray) o;
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject r = findTweet(a.opt(i), id);
+                if (r != null) return r;
+            }
+        }
+        return null;
     }
 
     private static String synToken(String id) {
