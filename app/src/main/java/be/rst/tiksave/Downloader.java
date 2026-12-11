@@ -255,6 +255,10 @@ public class Downloader {
                     ? "https://x.com/" + um.group(1) + "/status/" + id : "https://x.com/i/status/" + id;
             String js = WebGrab.xTweet(c, id, page);
             log(c, "x connecté: " + (js == null ? "rien" : js.length() + " car."));
+            if (js != null && js.startsWith("MP4:")) {
+                out.add(item(js.substring(4), false, "Twitter/" + id + ".mp4"));
+                js = null;
+            }
             JSONObject tw = js == null ? null : findTweet(new JSONObject(js), id);
             JSONObject leg = tw == null ? null : tw.optJSONObject("legacy");
             JSONObject ee = leg == null ? null : leg.optJSONObject("extended_entities");

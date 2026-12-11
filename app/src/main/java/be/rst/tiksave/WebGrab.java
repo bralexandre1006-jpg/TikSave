@@ -41,6 +41,13 @@ class WebGrab {
             "var f=window.fetch;if(f)window.fetch=function(a){var u=a&&a.url?a.url:String(a);" +
             "return f.apply(this,arguments).then(function(r){if(R.test(u))r.clone().text().then(function(t){chk(u,t)});return r;});};})()";
 
+    private static final String SCAN = "(function(){var s='';try{s+=JSON.stringify(window.__INITIAL_STATE__||'')}catch(e){}" +
+            "s+=document.documentElement.innerHTML;var api=[];" +
+            "try{performance.getEntriesByType('resource').forEach(function(e){s+=' '+e.name;" +
+            "if(/api|graphql/.test(e.name))api.push(e.name.split('?')[0].split('/').slice(-1)[0])})}catch(e){}" +
+            "var m=s.replace(/\\\\\\//g,'/').replace(/\\\\u002F/g,'/').match(/https:\\/\\/video\\.twimg\\.com\\/[^\"'\\s\\\\<>]+?\\.mp4/g)||[];" +
+            "return JSON.stringify({mp4:m,api:api.slice(-40)});})()";
+
     static boolean xLogged() {
         try {
             String c = android.webkit.CookieManager.getInstance().getCookie("https://x.com");
@@ -129,6 +136,22 @@ class WebGrab {
                     if (latch.getCount() == 0) return;
                     w.evaluateJavascript(hook, null);
                     if (n[0] == 8 || n[0] == 25) last[0] += " → " + w.getUrl();
+                    if (n[0] >= 10 && n[0] % 4 == 0) w.evaluateJavascript(SCAN, val -> {
+                        try {
+                            JSONObject o = new JSONObject(new JSONArray("[" + val + "]").getString(0));
+                            JSONArray mp = o.optJSONArray("mp4");
+                            String best = null;
+                            long area = -1;
+                            for (int i = 0; mp != null && i < mp.length(); i++) {
+                                String u = mp.getString(i);
+                                java.util.regex.Matcher m = java.util.regex.Pattern.compile("/(\\d+)x(\\d+)/").matcher(u);
+                                long a = m.find() ? Long.parseLong(m.group(1)) * Long.parseLong(m.group(2)) : 0;
+                                if (a > area) { area = a; best = u; }
+                            }
+                            if (n[0] == 40) last[0] += " | api: " + o.optJSONArray("api");
+                            if (best != null && res[0] == null) { res[0] = "MP4:" + best; latch.countDown(); }
+                        } catch (Exception ignored) {}
+                    });
                     if (n[0] == 45) w.evaluateJavascript("(document.title+' | '+(document.body?document.body.innerText:'')).replace(/\\s+/g,' ').slice(0,300)",
                             val -> last[0] += " | écran: " + val);
                     if (n[0] == 25) w.loadUrl(page);
