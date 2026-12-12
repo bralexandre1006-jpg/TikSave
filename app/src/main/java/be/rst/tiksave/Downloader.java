@@ -117,7 +117,11 @@ public class Downloader {
         return m.find() ? m.group() : null;
     }
 
-    public interface Done { void done(boolean ok, String msg); }
+    public interface Done { void done(boolean ok, String msg, boolean retry); }
+
+    static class RetryLater extends Exception {
+        RetryLater(String m) { super(m); }
+    }
 
     public static void start(Context ctx, String url) {
         android.content.Intent i = new android.content.Intent(ctx, DownloadService.class).putExtra("url", url);
@@ -130,10 +134,12 @@ public class Downloader {
         }
     }
 
-    static void run(Context ctx, String url, Done done) {
+    static void run(Context ctx, String url, Done done) { run(ctx, url, done, false); }
+
+    static void run(Context ctx, String url, Done done, boolean quiet) {
         Context c = ctx.getApplicationContext();
         Handler h = new Handler(Looper.getMainLooper());
-        toast(h, c, "Récupération du média…");
+        if (!quiet) toast(h, c, "Récupération du média…");
         new Thread(() -> {
             try {
                 log(c, "lien copié: " + url);
@@ -159,12 +165,16 @@ public class Downloader {
                 int td = day.equals(s.getString("day", "")) ? s.getInt("today", 0) : 0;
                 s.edit().putInt("total", s.getInt("total", 0) + 1).putString("day", day).putInt("today", td + 1).apply();
                 result(true);
-                if (done != null) done.done(true, msg);
+                if (done != null) done.done(true, msg, false);
+            } catch (RetryLater e) {
+                log(c, "réessai plus tard: " + e.getMessage());
+                if (done != null) done.done(false, e.getMessage(), true);
+                else toast(h, c, "Échec : " + e.getMessage());
             } catch (Throwable e) {
                 log(c, "erreur: " + e);
                 toast(h, c, "Échec : " + e.getMessage());
                 result(false);
-                if (done != null) done.done(false, "Échec : " + e.getMessage());
+                if (done != null) done.done(false, "Échec : " + e.getMessage(), false);
             }
         }).start();
     }
@@ -247,9 +257,7 @@ public class Downloader {
         } catch (Exception e) {
             log(c, "syndication erreur: " + e.getMessage());
         }
-        if (out.isEmpty()) {
-            if (!WebGrab.xLogged())
-                throw new Exception("contenu sensible : connecte ton compte X dans TikSave");
+        if (out.isEmpty() && WebGrab.host != null && WebGrab.xLogged()) {
             Matcher um = Pattern.compile("(?:x|twitter)\\.com/([A-Za-z0-9_]+)/status").matcher(url);
             String page = um.find() && !um.group(1).equals("i")
                     ? "https://x.com/" + um.group(1) + "/status/" + id : "https://x.com/i/status/" + id;
@@ -272,7 +280,7 @@ public class Downloader {
             }
             log(c, "x connecté: " + out.size() + " média(s)");
         }
-        if (out.isEmpty()) throw new Exception("post X introuvable ou privé (vérifie que ton compte X affiche les médias sensibles)");
+        if (out.isEmpty()) throw new RetryLater("post X pas encore disponible");
         return out;
     }
 

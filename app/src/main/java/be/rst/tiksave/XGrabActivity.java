@@ -48,7 +48,13 @@ public class XGrabActivity extends Activity {
         WebGrab.host = web;
         String url = getIntent().getStringExtra("url");
         if (url == null) { finish(); return; }
-        Downloader.run(this, url, (ok, msg) -> runOnUiThread(this::finish));
+        Downloader.run(this, url, (ok, msg, retry) -> runOnUiThread(() -> {
+            if (retry) {
+                WebGrab.host = null;
+                Downloader.start(getApplicationContext(), url);
+            }
+            finish();
+        }));
     }
 
     @Override

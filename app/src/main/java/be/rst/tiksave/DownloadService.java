@@ -33,14 +33,27 @@ public class DownloadService extends Service {
         String url = intent == null ? null : intent.getStringExtra("url");
         if (url == null) { finishIfIdle(); return START_NOT_STICKY; }
         running.incrementAndGet();
-        Downloader.run(this, url, (ok, msg) -> {
-            nm.notify(resultId++, build(msg, ok ? android.R.drawable.stat_sys_download_done
-                    : android.R.drawable.stat_notify_error, false));
-            running.decrementAndGet();
-            finishIfIdle();
-        });
+        attempt(nm, url, 1, resultId++);
         return START_NOT_STICKY;
     }
+
+    private void attempt(NotificationManager nm, String url, int n, int nid) {
+        Downloader.run(this, url, (ok, msg, retry) -> {
+            if (retry && n < MAX_TRIES) {
+                nm.notify(nid, build("X n'a pas encore rendu la vidéo disponible, nouvel essai dans 1 min (" + n + "/" + MAX_TRIES + ")",
+                        android.R.drawable.stat_sys_download, true));
+                retryHandler.postDelayed(() -> attempt(nm, url, n + 1, nid), 60_000);
+                return;
+            }
+            nm.notify(nid, build(retry ? "Échec : vidéo X toujours indisponible" : msg,
+                    ok ? android.R.drawable.stat_sys_download_done : android.R.drawable.stat_notify_error, false));
+            running.decrementAndGet();
+            finishIfIdle();
+        }, n > 1);
+    }
+
+    private static final int MAX_TRIES = 12;
+    private final android.os.Handler retryHandler = new android.os.Handler(android.os.Looper.getMainLooper());
 
     private void finishIfIdle() {
         if (running.get() > 0) return;

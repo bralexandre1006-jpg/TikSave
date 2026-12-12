@@ -50,8 +50,6 @@ public class ClipActivity extends Activity {
             Toast.makeText(this, "Aucun lien TikTok, Instagram ou X trouvé : " + t, Toast.LENGTH_LONG).show();
             Downloader.result(false);
         }
-        else if (isX(url) && WebGrab.xLogged())
-            startActivity(new android.content.Intent(this, XGrabActivity.class).putExtra("url", url));
         else Downloader.start(this, url);
         finish();
         overridePendingTransition(0, 0);
